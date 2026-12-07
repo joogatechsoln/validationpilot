@@ -1,0 +1,20 @@
+modules:
+  jira:projectPage:
+    - key: validationpilot-hello-world-project-page
+      resource: main
+      resolver:
+        function: resolver
+      render: native
+      title: validationpilot
+  function:
+    - key: resolver
+      handler: index.handler
+resources:
+  - key: main
+    path: src/frontend/index.jsx
+app:
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/69592e1e-5947-45f9-b9b4-081d1885045a
