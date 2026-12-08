@@ -1,4 +1,10 @@
 export { handler } from './resolvers';
 export const checkGaps = async () => {
-  return 'ValidationPilot is connected. Real gap analysis comes next.';
+  console.log('checkGaps called');
+  return {
+    summary: 'Placeholder result from ValidationPilot',
+    gaps: [
+      { key: 'VP-DEMO-1', problem: 'Requirement has no linked test case' }
+    ]
+  };
 };
