@@ -6,12 +6,35 @@ modules:
         function: resolver
       render: native
       title: validationpilot
+  rovo:agent:
+    - key: validationpilot-agent
+      name: ValidationPilot
+      description: Finds validation traceability gaps in a Jira space.
+      prompt: >
+        You are ValidationPilot, an assistant for validation and quality teams.
+        When asked about gaps or coverage, use the check-gaps action and
+        summarise its answer in plain language. Never invent work items.
+      conversationStarters:
+        - Which requirements are not covered by tests?
+      actions:
+        - check-gaps
+  action:
+    - key: check-gaps
+      name: Check gaps
+      function: checkGaps
+      actionVerb: GET
+      description: Returns the validation gaps found in the Jira space.
   function:
     - key: resolver
       handler: index.handler
+    - key: checkGaps
+      handler: index.checkGaps
 resources:
   - key: main
     path: src/frontend/index.jsx
+permissions:
+  scopes:
+    - read:jira-work
 app:
   runtime:
     name: nodejs24.x
