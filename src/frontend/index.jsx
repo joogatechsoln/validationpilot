@@ -1,17 +1,136 @@
-import React, { useEffect, useState } from 'react';
-import ForgeReconciler, { Text } from '@forge/react';
+import React, { useCallback, useEffect, useState } from 'react';
+import ForgeReconciler, {
+  Button,
+  DynamicTable,
+  Heading,
+  Inline,
+  Link,
+  Lozenge,
+  SectionMessage,
+  Spinner,
+  Stack,
+  Text,
+} from '@forge/react';
 import { invoke } from '@forge/bridge';
 
+const LABEL = {
+  verified: 'Verified',
+  open: 'Open',
+  impacted: 'Impacted',
+  untested: 'Untested',
+  'no-protocol': 'No protocol',
+};
+const LOOK = {
+  verified: 'success',
+  open: 'removed',
+  impacted: 'moved',
+  untested: 'removed',
+  'no-protocol': 'inprogress',
+};
+
+const head = {
+  cells: [
+    { key: 'req', content: 'Requirement' },
+    { key: 'prot', content: 'Protocol' },
+    { key: 'tests', content: 'Tests' },
+    { key: 'chg', content: 'Open changes' },
+    { key: 'status', content: 'Status' },
+  ],
+};
+
+const toRows = (rows) =>
+  rows.map((r) => ({
+    key: r.key,
+    cells: [
+      {
+        key: 'req',
+        content: (
+          <Stack>
+            <Link href={`/browse/${r.key}`}>{r.key}</Link>
+            <Text>{r.summary}</Text>
+          </Stack>
+        ),
+      },
+      { key: 'prot', content: <Text>{r.protocols.join(', ') || '-'}</Text> },
+      {
+        key: 'tests',
+        content: (
+          <Text>
+            {r.tests.length ? r.tests.map((t) => `${t.key} (${t.result})`).join(', ') : '-'}
+          </Text>
+        ),
+      },
+      { key: 'chg', content: <Text>{r.changes.join(', ') || '-'}</Text> },
+      {
+        key: 'status',
+        content: (
+          <Inline space="space.050" shouldWrap>
+            {(r.flags.length ? r.flags : ['verified']).map((f) => (
+              <Lozenge key={f} appearance={LOOK[f]}>
+                {LABEL[f]}
+              </Lozenge>
+            ))}
+          </Inline>
+        ),
+      },
+    ],
+  }));
+
 const App = () => {
-  const [data, setData] = useState(null);
-  useEffect(() => {
-    invoke('getText', { example: 'my-invoke-variable' }).then(setData);
+  const [state, setState] = useState({ loading: true });
+
+  const load = useCallback(async () => {
+    setState({ loading: true });
+    try {
+      setState({ loading: false, data: await invoke('getMatrix') });
+    } catch (err) {
+      setState({ loading: false, data: { ok: false, error: String(err) } });
+    }
   }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  if (state.loading) return <Spinner label="Loading traceability matrix" />;
+  const data = state.data;
+
+  if (!data?.ok) {
+    return (
+      <Stack space="space.200">
+        <SectionMessage title="The matrix could not be loaded" appearance="error">
+          <Text>{data?.error || 'Unknown error'}</Text>
+        </SectionMessage>
+        <Button onClick={load}>Try again</Button>
+      </Stack>
+    );
+  }
+
   return (
-    <>
-      <Text>Hello world!</Text>
-      <Text>{data ? data : 'Loading...'}</Text>
-    </>
+    <Stack space="space.200">
+      <Heading as="h2">Validation traceability</Heading>
+      <Inline space="space.200" alignBlock="center">
+        <Text>
+          {data.counts.requirements} requirements: {data.counts.verified} verified, {data.counts.withGaps} with gaps
+        </Text>
+        <Button onClick={load}>Refresh</Button>
+      </Inline>
+      {!data.resultFieldFound && (
+        <SectionMessage appearance="warning">
+          <Text>The Test result field was not found, so all tests count as Not run.</Text>
+        </SectionMessage>
+      )}
+      {data.rows.length === 0 ? (
+        <SectionMessage title="No requirements found in this space" appearance="information">
+          <Text>
+            Add Requirement, Test Case, Qualification Protocol and Change Request work items
+            (or label ordinary work items with vp-requirement, vp-test, vp-protocol, vp-change).
+          </Text>
+        </SectionMessage>
+      ) : (
+        <DynamicTable head={head} rows={toRows(data.rows)} />
+      )}
+    </Stack>
   );
 };
 
