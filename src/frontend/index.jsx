@@ -78,6 +78,8 @@ const toRows = (rows) =>
 
 const App = () => {
   const [state, setState] = useState({ loading: true });
+  const [seeding, setSeeding] = useState(false);
+  const [seedMsg, setSeedMsg] = useState(null);
 
   const load = useCallback(async () => {
     setState({ loading: true });
@@ -90,6 +92,27 @@ const App = () => {
 
   useEffect(() => {
     load();
+  }, [load]);
+
+  const seed = useCallback(async () => {
+    setSeeding(true);
+    setSeedMsg(null);
+    let created = false;
+    try {
+      const r = await invoke('seedSample');
+      if (r.ok) {
+        created = true;
+        setSeedMsg({ appearance: 'success', text: `Created ${r.created} sample work items and ${r.links} links.` });
+      } else {
+        setSeedMsg({ appearance: 'error', text: r.error });
+      }
+    } catch (err) {
+      setSeedMsg({ appearance: 'error', text: String(err) });
+    }
+    // Jira search is eventually consistent, so give it a moment before reloading.
+    if (created) await new Promise((resolve) => setTimeout(resolve, 3000));
+    setSeeding(false);
+    await load();
   }, [load]);
 
   if (state.loading) return <Spinner label="Loading traceability matrix" />;
@@ -120,12 +143,23 @@ const App = () => {
           <Text>The Test result field was not found, so all tests count as Not run.</Text>
         </SectionMessage>
       )}
+      {seedMsg && (
+        <SectionMessage appearance={seedMsg.appearance}>
+          <Text>{seedMsg.text}</Text>
+        </SectionMessage>
+      )}
       {data.rows.length === 0 ? (
         <SectionMessage title="No requirements found in this space" appearance="information">
-          <Text>
-            Add Requirement, Test Case, Qualification Protocol and Change Request work items
-            (or label ordinary work items with vp-requirement, vp-test, vp-protocol, vp-change).
-          </Text>
+          <Stack space="space.100">
+            <Text>
+              Add Requirement, Test Case, Qualification Protocol and Change Request work items, or label
+              ordinary work items with vp-requirement, vp-test, vp-protocol and vp-change. To see the app
+              working right away, add a small sample data set.
+            </Text>
+            <Button appearance="primary" isDisabled={seeding} onClick={seed}>
+              Set up sample data
+            </Button>
+          </Stack>
         </SectionMessage>
       ) : (
         <DynamicTable head={head} rows={toRows(data.rows)} />

@@ -10,6 +10,16 @@ export function readFieldValue(raw) {
   return String(raw);
 }
 
+// Fallback when there is no Test result field: labels vp-pass / vp-fail / vp-not-run.
+const RESULT_LABELS = { 'vp-pass': 'Pass', 'vp-fail': 'Fail', 'vp-not-run': 'Not run' };
+export function resultFromLabels(labels = []) {
+  for (const l of labels) {
+    const hit = RESULT_LABELS[String(l).trim().toLowerCase()];
+    if (hit) return hit;
+  }
+  return undefined;
+}
+
 export function normaliseIssues(rawIssues, resultFieldId) {
   const items = [];
   for (const issue of rawIssues || []) {
@@ -20,7 +30,7 @@ export function normaliseIssues(rawIssues, resultFieldId) {
       key: issue.key,
       summary: f.summary || '',
       kind,
-      result: resultFieldId ? readFieldValue(f[resultFieldId]) : undefined,
+      result: (resultFieldId ? readFieldValue(f[resultFieldId]) : undefined) ?? resultFromLabels(f.labels || []),
       done: f.status?.statusCategory?.key === 'done',
       linkedKeys: (f.issuelinks || [])
         .map((l) => (l.outwardIssue || l.inwardIssue)?.key)
