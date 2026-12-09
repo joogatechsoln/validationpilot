@@ -34,7 +34,7 @@ modules:
     - key: resolver
       handler: index.handler
     - key: checkGaps
-      handler: index.checkGaps
+      handler: actions.checkGaps
 resources:
   - key: main
     path: src/frontend/index.jsx
