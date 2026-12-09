@@ -56,3 +56,9 @@ export function buildJql(projectKey) {
   }
   return `${model} ORDER BY key ASC`;
 }
+
+// True only when tests exist but no result could be read from the field or from labels.
+export function testResultsMissing(items, resultFieldFound) {
+  const tests = items.filter((i) => i.kind === 'test');
+  return !resultFieldFound && tests.length > 0 && tests.every((t) => t.result === undefined);
+}

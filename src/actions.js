@@ -1,6 +1,7 @@
 // Rovo action handlers. They only call the shared core (D-013).
 import { fetchItems } from './jira/reader.js';
 import { classify } from './core/classify.js';
+import { testResultsMissing } from './jira/normalise.js';
 
 export const checkGaps = async () => {
   console.log('checkGaps called');
@@ -15,7 +16,9 @@ export const checkGaps = async () => {
     const { gaps, counts } = classify(items);
     return {
       summary: `${counts.requirements} requirements checked: ${counts.verified} verified, ${counts.withGaps} with gaps.`,
-      note: resultFieldFound ? undefined : 'The Test result field was not found, so all tests count as Not run.',
+      note: testResultsMissing(items, resultFieldFound)
+        ? 'No test results were found, so all tests count as Not run.'
+        : undefined,
       gaps,
     };
   } catch (err) {

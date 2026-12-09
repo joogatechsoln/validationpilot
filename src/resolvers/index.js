@@ -1,5 +1,6 @@
 import Resolver from '@forge/resolver';
 import { fetchItems } from '../jira/reader.js';
+import { testResultsMissing } from '../jira/normalise.js';
 import { seedSample } from '../jira/seeder.js';
 import { classify } from '../core/classify.js';
 
@@ -11,7 +12,7 @@ resolver.define('getMatrix', async ({ context }) => {
   try {
     const { items, resultFieldFound } = await fetchItems({ projectKey });
     const result = classify(items);
-    return { ok: true, projectKey, resultFieldFound, ...result };
+    return { ok: true, projectKey, resultWarning: testResultsMissing(items, resultFieldFound), ...result };
   } catch (err) {
     console.error('getMatrix failed', err.message);
     return { ok: false, error: err.message };

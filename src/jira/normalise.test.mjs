@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { normaliseIssues, buildJql, readFieldValue } from './normalise.js';
+import { normaliseIssues, buildJql, readFieldValue, testResultsMissing } from './normalise.js';
 import { classify } from '../core/classify.js';
 
 const F = 'customfield_10042';
@@ -44,4 +44,12 @@ test('buildJql validates the project key', () => {
   assert.match(buildJql('KAN'), /^project = "KAN" AND/);
   assert.doesNotMatch(buildJql(), /project =/);
   assert.throws(() => buildJql('KAN" OR 1=1'));
+});
+
+test('warns about missing results only when nothing supplies them', () => {
+  const t = (result) => ({ key: 'X-1', kind: 'test', result });
+  assert.equal(testResultsMissing([t(undefined)], false), true);
+  assert.equal(testResultsMissing([t('Pass')], false), false); // labels supplied a result
+  assert.equal(testResultsMissing([t(undefined)], true), false); // field exists
+  assert.equal(testResultsMissing([], false), false);
 });

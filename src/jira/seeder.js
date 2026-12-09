@@ -10,7 +10,8 @@ async function jiraJson(path, res) {
     try { detail = JSON.stringify(await res.json()).slice(0, 300); } catch (e) { /* ignore */ }
     throw new Error(`${path} failed (HTTP ${res.status}) ${detail}`);
   }
-  return res.status === 204 ? null : res.json();
+  const text = await res.text(); // some successful calls (e.g. issueLink) return an empty body
+  return text ? JSON.parse(text) : null;
 }
 
 async function pickIssueType(projectKey) {
@@ -38,24 +39,24 @@ export async function seedSample(projectKey) {
   const issueType = await pickIssueType(projectKey);
   const linkName = await relatesLinkName();
 
-  const created = await Promise.all(
-    items.map(async (it) => {
-      const res = await api.asUser().requestJira(route`/rest/api/3/issue`, {
-        method: 'POST',
-        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          fields: {
-            project: { key: projectKey },
-            issuetype: { name: issueType },
-            summary: it.summary,
-            labels: it.labels,
-          },
-        }),
-      });
-      const data = await jiraJson('create work item', res);
-      return [it.ref, data.key];
-    })
-  );
+  // Sequential on purpose: keeps the keys in a tidy order (requirements first, then tests, ...).
+  const created = [];
+  for (const it of items) {
+    const res = await api.asUser().requestJira(route`/rest/api/3/issue`, {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fields: {
+          project: { key: projectKey },
+          issuetype: { name: issueType },
+          summary: it.summary,
+          labels: it.labels,
+        },
+      }),
+    });
+    const data = await jiraJson('create work item', res);
+    created.push([it.ref, data.key]);
+  }
   const keyOf = Object.fromEntries(created);
 
   await Promise.all(

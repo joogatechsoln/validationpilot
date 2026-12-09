@@ -138,9 +138,12 @@ const App = () => {
         </Text>
         <Button onClick={load}>Refresh</Button>
       </Inline>
-      {!data.resultFieldFound && (
+      {data.resultWarning && (
         <SectionMessage appearance="warning">
-          <Text>The Test result field was not found, so all tests count as Not run.</Text>
+          <Text>
+            No test results were found (no Test result field and no vp-pass, vp-fail or vp-not-run
+            labels), so all tests count as Not run.
+          </Text>
         </SectionMessage>
       )}
       {seedMsg && (
