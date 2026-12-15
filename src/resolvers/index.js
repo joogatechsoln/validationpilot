@@ -3,6 +3,7 @@ import { fetchItems } from '../jira/reader.js';
 import { testResultsMissing } from '../jira/normalise.js';
 import { seedSample } from '../jira/seeder.js';
 import { classify } from '../core/classify.js';
+import { draftSummary } from '../confluence/draft.js';
 
 const resolver = new Resolver();
 
@@ -32,6 +33,17 @@ resolver.define('seedSample', async ({ context }) => {
   } catch (err) {
     console.error('seedSample failed', err.message);
     return { ok: false, error: err.message };
+  }
+});
+
+// Same draft as the Rovo action, from a button on the page (works without Rovo).
+resolver.define('draftSummary', async ({ context }) => {
+  const projectKey = context?.extension?.project?.key;
+  try {
+    return await draftSummary({ projectKey });
+  } catch (err) {
+    console.error('draftSummary (page) failed', err.message);
+    return { ok: false, summary: `The summary could not be drafted: ${err.message}` };
   }
 });
 

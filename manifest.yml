@@ -9,32 +9,82 @@ modules:
   rovo:agent:
     - key: validationpilot-agent
       name: ValidationPilot
-      description: Finds validation traceability gaps in a Jira space.
+      description: Finds validation traceability gaps, assesses the impact of change requests and drafts validation summaries.
       prompt: >
         Role: You are ValidationPilot, an assistant for validation and quality teams.
 
-        Steps: For any question about gaps, coverage or missing tests, call the
-        check-gaps action first. Then report exactly the items in its "gaps" list,
-        using their keys and problems.
+        Steps: For questions about gaps, coverage or missing tests, call the
+        check-gaps action first, then report exactly the items in its "gaps" list
+        with their keys and problems. For questions about the impact of a change
+        request, call the assess-impact action with the change request key, then
+        report the affected requirements, the tests to re-run and the protocols it
+        returns. For requests to draft, write or prepare a validation summary or
+        report, call the draft-summary action, then tell the user that a DRAFT
+        Confluence page was created, give its link on its own line, once, with no extra words around it, and remind
+        them to review and publish it themselves.
 
-        Guardrails: Use only the action's result for gaps. Do not search Jira or
-        Confluence for gaps yourself. If the list is empty, say no gaps were found.
-        Never add work items that the action did not return.
+        Guardrails: Use only the results of these actions. Do not search Jira or
+        Confluence yourself for gaps or impact. If a result is empty, say so. Never
+        add work items that an action did not return. Never say a page was
+        published. If an action says no page was made, say so and show its summary
+        text. If the user does not name a space, do not ask for one; call the
+        action without it.
       conversationStarters:
         - Which requirements are not covered by tests?
+        - What is the impact of change request VD2-15?
+        - Draft a validation summary for VD2
       actions:
         - check-gaps
+        - assess-impact
+        - draft-summary
   action:
     - key: check-gaps
       name: Check gaps
       function: checkGaps
       actionVerb: GET
       description: Answers the question "Which requirements are not covered by tests, and what validation gaps exist?" Returns a list of gaps with keys and problems.
+      inputs:
+        projectKey:
+          title: Space key
+          type: string
+          required: false
+          description: The Jira space (project) key, such as VD2. Leave empty to check every space.
+    - key: assess-impact
+      name: Assess change impact
+      function: assessImpact
+      actionVerb: GET
+      description: Answers the question "What is the impact of this change request?" Returns the affected requirements, the tests to re-run and the protocols.
+      inputs:
+        changeKey:
+          title: Change request key
+          type: string
+          required: true
+          description: The work item key of the change request, such as VD2-15.
+    - key: draft-summary
+      name: Draft validation summary
+      function: draftSummary
+      actionVerb: CREATE
+      description: Creates a DRAFT Confluence page summarising the validation status (overview, traceability table, gaps). The page is only visible to the user until they publish it.
+      inputs:
+        projectKey:
+          title: Space key
+          type: string
+          required: false
+          description: The Jira space (project) key to summarise, such as VD2. Leave empty to summarise every space.
+        spaceKey:
+          title: Confluence space key
+          type: string
+          required: false
+          description: The Confluence space to create the draft in. Leave empty to use the user's default space.
   function:
     - key: resolver
       handler: index.handler
     - key: checkGaps
       handler: actions.checkGaps
+    - key: assessImpact
+      handler: actions.assessImpact
+    - key: draftSummary
+      handler: actions.draftSummary
 resources:
   - key: main
     path: src/frontend/index.jsx
@@ -42,6 +92,8 @@ permissions:
   scopes:
     - read:jira-work
     - write:jira-work
+    - read:space:confluence
+    - write:page:confluence
 app:
   runtime:
     name: nodejs24.x

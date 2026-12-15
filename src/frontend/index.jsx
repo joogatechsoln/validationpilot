@@ -80,6 +80,8 @@ const App = () => {
   const [state, setState] = useState({ loading: true });
   const [seeding, setSeeding] = useState(false);
   const [seedMsg, setSeedMsg] = useState(null);
+  const [drafting, setDrafting] = useState(false);
+  const [draftMsg, setDraftMsg] = useState(null);
 
   const load = useCallback(async () => {
     setState({ loading: true });
@@ -115,6 +117,18 @@ const App = () => {
     await load();
   }, [load]);
 
+  const draft = useCallback(async () => {
+    setDrafting(true);
+    setDraftMsg(null);
+    try {
+      const r = await invoke('draftSummary');
+      setDraftMsg({ appearance: r.ok ? 'success' : 'error', text: r.summary, link: r.link });
+    } catch (err) {
+      setDraftMsg({ appearance: 'error', text: String(err) });
+    }
+    setDrafting(false);
+  }, []);
+
   if (state.loading) return <Spinner label="Loading traceability matrix" />;
   const data = state.data;
 
@@ -137,7 +151,18 @@ const App = () => {
           {data.counts.requirements} requirements: {data.counts.verified} verified, {data.counts.withGaps} with gaps
         </Text>
         <Button onClick={load}>Refresh</Button>
+        <Button isDisabled={drafting || data.rows.length === 0} onClick={draft}>
+          Draft summary in Confluence
+        </Button>
       </Inline>
+      {draftMsg && (
+        <SectionMessage appearance={draftMsg.appearance}>
+          <Stack space="space.100">
+            <Text>{draftMsg.text}</Text>
+            {draftMsg.link && <Link href={draftMsg.link}>Open the draft in Confluence</Link>}
+          </Stack>
+        </SectionMessage>
+      )}
       {data.resultWarning && (
         <SectionMessage appearance="warning">
           <Text>
