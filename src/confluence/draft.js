@@ -68,7 +68,7 @@ export async function draftSummary({ projectKey, spaceKey } = {}) {
     console.error('draftSummary failed', err.message);
     return {
       ok: false,
-      summary: `The Confluence draft could not be created (${err.message}). No page was made.`,
+      summary: `The Confluence draft could not be created (${err.message}). No page was made. If ValidationPilot is not installed on Confluence on this site, install it there too and try again.`,
       summaryText: buildSummaryText({ scopeLabel, ...classified }),
     };
   }

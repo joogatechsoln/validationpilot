@@ -28,6 +28,29 @@ const LOOK = {
   'no-protocol': 'inprogress',
 };
 
+const RESULT_LOOK = { Pass: 'success', Fail: 'removed', 'Not run': 'default' };
+
+const LEGEND = [
+  ['verified', 'Tests pass and a protocol is linked'],
+  ['open', 'A linked test failed or has not been run'],
+  ['impacted', 'An open change request affects it, so re-verify'],
+  ['untested', 'No test case is linked'],
+  ['no-protocol', 'No qualification protocol is linked'],
+];
+
+const KeyLinks = ({ keys }) =>
+  keys.length ? (
+    <Stack>
+      {keys.map((k) => (
+        <Link key={k} href={`/browse/${k}`}>
+          {k}
+        </Link>
+      ))}
+    </Stack>
+  ) : (
+    <Text>-</Text>
+  );
+
 const head = {
   cells: [
     { key: 'req', content: 'Requirement' },
@@ -51,16 +74,23 @@ const toRows = (rows) =>
           </Stack>
         ),
       },
-      { key: 'prot', content: <Text>{r.protocols.join(', ') || '-'}</Text> },
+      { key: 'prot', content: <KeyLinks keys={r.protocols} /> },
       {
         key: 'tests',
-        content: (
-          <Text>
-            {r.tests.length ? r.tests.map((t) => `${t.key} (${t.result})`).join(', ') : '-'}
-          </Text>
+        content: r.tests.length ? (
+          <Stack space="space.050">
+            {r.tests.map((t) => (
+              <Inline key={t.key} space="space.100" alignBlock="center">
+                <Link href={`/browse/${t.key}`}>{t.key}</Link>
+                <Lozenge appearance={RESULT_LOOK[t.result] || 'default'}>{t.result}</Lozenge>
+              </Inline>
+            ))}
+          </Stack>
+        ) : (
+          <Text>-</Text>
         ),
       },
-      { key: 'chg', content: <Text>{r.changes.join(', ') || '-'}</Text> },
+      { key: 'chg', content: <KeyLinks keys={r.changes} /> },
       {
         key: 'status',
         content: (
@@ -82,6 +112,7 @@ const App = () => {
   const [seedMsg, setSeedMsg] = useState(null);
   const [drafting, setDrafting] = useState(false);
   const [draftMsg, setDraftMsg] = useState(null);
+  const [onlyGaps, setOnlyGaps] = useState(false);
 
   const load = useCallback(async () => {
     setState({ loading: true });
@@ -145,12 +176,17 @@ const App = () => {
 
   return (
     <Stack space="space.200">
-      <Heading as="h2">Validation traceability</Heading>
+      <Heading as="h2">
+        {data.projectKey ? `Validation traceability: ${data.projectKey}` : 'Validation traceability'}
+      </Heading>
       <Inline space="space.200" alignBlock="center">
         <Text>
           {data.counts.requirements} requirements: {data.counts.verified} verified, {data.counts.withGaps} with gaps
         </Text>
         <Button onClick={load}>Refresh</Button>
+        <Button isDisabled={data.rows.length === 0} onClick={() => setOnlyGaps(!onlyGaps)}>
+          {onlyGaps ? 'Show all requirements' : 'Show gaps only'}
+        </Button>
         <Button isDisabled={drafting || data.rows.length === 0} onClick={draft}>
           Draft summary in Confluence
         </Button>
@@ -190,7 +226,21 @@ const App = () => {
           </Stack>
         </SectionMessage>
       ) : (
-        <DynamicTable head={head} rows={toRows(data.rows)} />
+        <Stack space="space.200">
+          <DynamicTable
+            head={head}
+            rows={toRows(onlyGaps ? data.rows.filter((r) => r.flags.length) : data.rows)}
+          />
+          <Stack space="space.100">
+            <Heading as="h4">How to read the statuses</Heading>
+            {LEGEND.map(([f, text]) => (
+              <Inline key={f} space="space.100" alignBlock="center">
+                <Lozenge appearance={LOOK[f]}>{LABEL[f]}</Lozenge>
+                <Text>{text}</Text>
+              </Inline>
+            ))}
+          </Stack>
+        </Stack>
       )}
     </Stack>
   );
